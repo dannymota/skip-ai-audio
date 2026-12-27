@@ -1,0 +1,12 @@
+{
+  "name": "skip-ai-audio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chrome extension that hides synthetic-speech video posts",
+  "scripts": {
+    "vendor": "mkdir -p vendor/ort && cp node_modules/onnxruntime-web/dist/ort.wasm.min.js node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs vendor/ort/"
+  },
+  "dependencies": {
+    "onnxruntime-web": "^1.23.0"
+  }
+}

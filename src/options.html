@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Skip AI Audio settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="card">
+      <div class="body">
+        <h1>Skip AI Audio</h1>
+        <p>On-device AASIST-L classifies speech. Jev is optional and only sees titles, descriptions, and captions — never audio.</p>
+
+        <label class="row">
+          <span>Enable extension</span>
+          <input id="enabled" type="checkbox" />
+        </label>
+        <label class="row">
+          <span>X / Twitter</span>
+          <input id="hideX" type="checkbox" />
+        </label>
+        <label class="row">
+          <span>YouTube</span>
+          <input id="hideYouTube" type="checkbox" />
+        </label>
+        <label class="row">
+          <span>All other sites with video</span>
+          <input id="hideGeneric" type="checkbox" />
+        </label>
+
+        <label>
+          Hide when synthetic probability is at least
+          <input id="acousticThreshold" type="number" min="0" max="1" step="0.01" />
+        </label>
+        <label>
+          Uncertain band starts at
+          <input id="uncertainLow" type="number" min="0" max="1" step="0.01" />
+        </label>
+        <label>
+          Sample seconds
+          <input id="sampleSeconds" type="number" min="0.6" max="4" step="0.1" />
+        </label>
+
+        <h2>Jev (TypeSafe)</h2>
+        <label class="row">
+          <span>Use Jev on page text when acoustic score is uncertain</span>
+          <input id="jevEnabled" type="checkbox" />
+        </label>
+        <label>
+          TypeSafe API key
+          <input id="typesafeApiKey" type="password" autocomplete="off" />
+        </label>
+        <label>
+          Hide if a Jev Noul is at least
+          <input id="jevThreshold" type="number" min="0" max="1" step="0.01" />
+        </label>
+      </div>
+      <button id="save" type="button">Save</button>
+    </main>
+    <p id="saved" class="toast" hidden>Saved</p>
+    <script src="options.js" type="module"></script>
+  </body>
+</html>

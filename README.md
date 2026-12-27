@@ -40,13 +40,23 @@ Then load the unpacked extension following Chrome's official guide ([Hello World
 4. Select the repository root folder containing `manifest.json` (for example `<path-to-skip-ai-audio>`). Do not pick `src/`, `icons/`, or a zip file.
 5. Pin **Skip AI Audio** from the Chrome puzzle-piece menu.
 6. Reload any already-open X or YouTube tab so the content script attaches.
+7. Click the **Skip AI Audio** toolbar icon once to arm tab audio capture for open and future tabs.
 
 Note: Branded Chrome 137+ ignores `--load-extension` on the command line. Use **Load unpacked** (or Chromium / Chrome for Testing if you need CLI flags).
+
+## Repository Layout
+
+| Path | What it holds |
+| :--- | :--- |
+| [`manifest.json`](manifest.json) | Chrome Extension Manifest V3 configuration |
+| [`src/`](src) | Content script, service worker, offscreen ONNX audio worker, popup, and options UI |
+| [`models/`](models) | Bundled Silero VAD and AASIST-L ONNX weights plus attribution notices |
+| [`scripts/`](scripts) | Build helper to copy ONNX Runtime Web assets into `vendor/ort/` |
 
 ## Settings
 
 - **Acoustic threshold:** Hides a post when `P(synthetic)` meets or exceeds this value (default `0.78`).
-- **Uncertain band:** Runs the optional Jev metadata check between this floor and the acoustic threshold.
+- **Uncertain band:** Runs the optional Jev metadata check between `uncertainLow` (default `0.48`) and the acoustic threshold. Jev is disabled by default (`jevEnabled: false`, hide threshold `0.72`).
 - **TypeSafe API key:** Stored locally in `chrome.storage.sync`. Never commit API keys.
 
 ## Known Limits

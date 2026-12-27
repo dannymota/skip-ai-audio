@@ -1,59 +1,58 @@
 # Skip AI Audio
 
-Chrome extension that hides posts whose **video audio is synthetic speech**. It works on X, YouTube Shorts, YouTube watch pages, and — by default — any other site with an HTML5 `<video>`.
+Chrome extension that hides posts whose video audio uses synthetic (AI-generated) speech. It runs on X, YouTube Shorts, YouTube watch pages, and any other site with an HTML5 `<video>`.
 
-Jev (TypeSafe) is optional. It never hears audio. It only judges title, description, and captions when the waveform score is uncertain.
+All audio detection runs locally on your device. An optional TypeSafe Jev check never hears audio; it only reads the title, description, and captions when the local audio score is uncertain.
 
-## What it does
+## How It Works
 
-1. Watches `<video>` elements on the page.
-2. Captures ~1.6s of audio from the playing video.
-3. Drops silence / non-speech with **Silero VAD** on-device.
-4. Runs **AASIST-L** on-device with ONNX Runtime Web (`P(synthetic)`).
-5. High score → hide the post with extension-origin CSS (`scripting.insertCSS`, same path as uBlock Origin Lite), **skip a Short** (YouTube recycles `ytd-reel-video-renderer`, so we do not `display:none` it), or overlay the YouTube watch player.
-6. Mid score + Jev enabled → one TypeSafe request with two Nouls (`discloses_ai_voice`, `tts_script`).
+1. Watches `<video>` elements playing on the page.
+2. Captures about `1.6` seconds of audio from the active video.
+3. Drops silence and non-speech locally using **Silero VAD** (voice activity detector).
+4. Scores the speech locally using **AASIST-L** (anti-spoofing neural network running on ONNX Runtime Web) to estimate `P(synthetic)`.
+5. If the score crosses your threshold, hides the post with extension CSS (`scripting.insertCSS`), skips the YouTube Short cleanly, or overlays the YouTube watch player.
+6. If the score lands in the uncertain band and you enabled Jev, sends one text-only metadata check (`discloses_ai_voice`, `tts_script`).
 
-Element capture is tried first on generic sites. On **YouTube and X**, the tab-audio
-ring is preferred: those sites CORS-lock `captureStream()`, so a long silent collect
-would waste the Shorts window. Open the popup once to arm tab taps for open tabs
-(and new ones afterward).
+On generic sites, the extension tries direct `<video>` element capture first. On YouTube and X, it uses a tab-audio ring buffer because those sites CORS-lock `captureStream()`. Open the extension popup once to arm tab audio capture for open and future tabs.
 
-### YouTube production notes
+### YouTube Implementation Notes
 
-- Shorts **reuse one** `<video>` across the feed — we key state by short id, not the element.
-- SPA navigations (`yt-navigate-finish`, etc.) rescan; mutation observer is debounced.
-- Ads / inactive reels are ignored; only the active short or main watch player is scored.
-- Classification waits until ~4s of playback so the tab ring holds a full AASIST window
-  (zero-padded short buffers falsely score as synthetic). Mid-clip retries follow.
-- If both captures are empty, the post stays visible.
+- YouTube Shorts reuses one `<video>` element across the feed, so the extension tracks state by Short ID rather than DOM node.
+- Single-page navigations (`yt-navigate-finish`) trigger a rescan, with a debounced mutation observer.
+- Ads and inactive reels stay untouched; only the active Short or watch player gets scored.
+- Scoring waits until about `4` seconds of playback so the audio ring holds a full AASIST-L window (short zero-padded buffers cause false positives).
+- If both audio capture paths return empty buffers, the post stays visible.
 
-## Load in Chrome
+## Build and Load in Chrome
 
-Chrome’s official unpacked flow ([Hello World](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world)):
-
-1. Open a new tab and go to `chrome://extensions` (the URL is not clickable on purpose).
-2. Turn **Developer mode** on (top-right). **Leave it on.** From [Chrome 134](https://groups.google.com/a/chromium.org/g/chromium-extensions/c/cTdMVtxxooY), unpacked extensions are disabled the moment this switch is off — Chrome shows *“Turn on developer mode to use this extension, which can't be reviewed by the Chrome Web Store.”*
-3. Click **Load unpacked**.
-4. Select **this folder** (the directory containing `manifest.json`), for example `<path-to-skip-ai-audio>`.
-   Do not pick `src/`, `icons/`, a parent folder, or a zip.
-5. Pin **Skip AI Audio** from the puzzle-piece menu.
-6. Reload any already-open X / YouTube tab so the content script injects.
-
-`--load-extension` on the command line does nothing in branded Chrome 137+ (`--load-extension is not allowed in Google Chrome, ignoring.`). Use Load unpacked, or Chrome for Testing / Chromium if you need the flag.
-
-Need `vendor/ort/` (from `npm install`) and `models/aasist-l.onnx` (already in the repo).
+First install dependencies and copy the ONNX Runtime Web bundle into `vendor/ort/` (`models/aasist-l.onnx` and `models/silero_vad.onnx` already sit in the repository):
 
 ```bash
 npm install
 npm run vendor
 ```
 
+Then load the unpacked extension following Chrome's official guide ([Hello World](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world)):
+
+1. Open a new tab and go to `chrome://extensions`.
+2. Turn **Developer mode** on in the top-right corner and leave it on (starting in [Chrome 134](https://groups.google.com/a/chromium.org/g/chromium-extensions/c/cTdMVtxxooY), turning Developer mode off disables unpacked extensions).
+3. Click **Load unpacked**.
+4. Select the repository root folder containing `manifest.json` (for example `<path-to-skip-ai-audio>`). Do not pick `src/`, `icons/`, or a zip file.
+5. Pin **Skip AI Audio** from the Chrome puzzle-piece menu.
+6. Reload any already-open X or YouTube tab so the content script attaches.
+
+Note: Branded Chrome 137+ ignores `--load-extension` on the command line. Use **Load unpacked** (or Chromium / Chrome for Testing if you need CLI flags).
+
 ## Settings
 
-- **Acoustic threshold** — hide when `P(synthetic)` is at least this (default 0.78).
-- **Uncertain band** — Jev may run between this and the acoustic threshold.
-- **TypeSafe API key** — stored in `chrome.storage.sync`. Never commit it.
+- **Acoustic threshold:** Hides a post when `P(synthetic)` meets or exceeds this value (default `0.78`).
+- **Uncertain band:** Runs the optional Jev metadata check between this floor and the acoustic threshold.
+- **TypeSafe API key:** Stored locally in `chrome.storage.sync`. Never commit API keys.
 
-## Limits
+## Known Limits
 
-AASIST-L is strong on ASVspoof 2019 and weaker in the wild. This is a local hide, not a platform takedown. Some sites will not yield decodable audio to an extension.
+AASIST-L performs strongly on ASVspoof 2019 benchmarks and less consistently on noisy real-world audio. This extension hides posts locally in your browser rather than reporting or removing content. Some sites block extension audio capture.
+
+## License
+
+MIT. See [LICENSE](LICENSE) and [models/NOTICE.md](models/NOTICE.md).

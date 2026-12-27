@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install dependencies and build ONNX Runtime vendor bundle
+        run: |
+          npm ci
+          npm run vendor
+      - name: Validate MV3 manifest, models, vendor files, and JS syntax
+        run: |
+          node - <<'EOF'
+          const fs = require("node:fs");
+          const m = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+          if (m.manifest_version !== 3) throw new Error("Expected Manifest V3");
+          const required = [
+            m.background.service_worker,
+            m.action.default_popup,
+            m.options_page,
+            ...Object.values(m.icons),
+            "models/aasist-l.onnx",
+            "models/silero_vad.onnx",
+            "models/hello.wav",
+            "vendor/ort/ort.wasm.min.js",
+            "vendor/ort/ort-wasm-simd-threaded.wasm",
+            "vendor/ort/ort-wasm-simd-threaded.mjs",
+          ];
+          for (const p of required) {
+            if (!fs.existsSync(p) || fs.statSync(p).size === 0) {
+              throw new Error(`Missing or empty asset: ${p}`);
+            }
+          }
+          console.log(`Validated ${required.length} extension assets and MV3 manifest.`);
+          EOF
+          for f in src/*.js; do
+            node --check "$f"
+          done
